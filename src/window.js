@@ -25,15 +25,23 @@ export function createWindow(terminal, tooltip) {
       if (loaded.every((faces) => faces.length)) break;
       await new Promise((done) => setTimeout(done, 50));
     }
-    scale = 0;
-    fit(); shelve();
-    // Firefox and Safari can say a font is ready before the terminal is able to measure it. Measure until it agrees with the page.
-    for (let i = 0; i < 60 && Math.abs(cell().width - natural) > 0.75; i++) {
-      await new Promise((done) => setTimeout(done, 50));
-      terminal.term.options.fontSize = skin.size + 1;
+    // A font can also reach the page before it reaches canvases, which is where the terminal measures its letters.
+    Object.assign(game.style, { fontFamily: `"${look.font}", monospace`, fontSize: `${look.size}px` });
+    for (let i = 0; i < 60 && Math.abs(onCanvas() - letter()) > 0.1; i++) await new Promise((done) => setTimeout(done, 50));
+    const off = () => Math.abs(cell().width - natural) > (devicePixelRatio === 1 ? 0.1 : 0.55 / devicePixelRatio);
+    for (let i = 0; i < 10; i++) {
+      terminal.term.options.fontSize = look.size + 1; // a changed size makes the terminal measure afresh
       scale = 0;
       fit();
+      if (!off()) break;
+      await new Promise((done) => setTimeout(done, 50));
     }
+    shelve();
+  }
+  function onCanvas() {
+    const pen = document.createElement("canvas").getContext("2d");
+    pen.font = `${look.size}px "${look.font}", monospace`;
+    return pen.measureText("x".repeat(100)).width / 100;
   }
 
   /** Letters grow and shrink with the window, so every spell fits on a small laptop and a big screen is not left empty. */

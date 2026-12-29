@@ -1,4 +1,4 @@
-// npm test [chromium firefox webkit]   Plays the whole game and checks the parts a playthrough does not reach.
+// npm test [chromium firefox webkit] [name of a check]   Plays the whole game and checks the parts a playthrough does not reach.
 import { createRequire } from "node:module";
 import { preview } from "vite";
 import * as checks from "./checks.mjs";
