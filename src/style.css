@@ -1,0 +1,108 @@
+@import "@fontsource/dejavu-mono/400.css";
+@import "@fontsource/dejavu-mono/700.css";
+@import "@fontsource/iosevka/400.css";
+@import "@fontsource/iosevka/700.css";
+@import "@fontsource/departure-mono/400.css";
+@import "@fontsource/nunito/600.css";
+@import "@fontsource/nunito/800.css";
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #262626; }
+pre { margin: 0; font: inherit; letter-spacing: inherit; }
+
+#game {
+  position: relative; height: 100dvh; overflow: hidden; color: #fff; background: var(--story); font-synthesis: none;
+  font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0;
+  --story: #313131; --terminal: #262626; --bar: #454048; --icon: #332f35; --icon-off: #3e3940; --name: #262229; --name-off: #39343c;
+}
+#game.dark { --story: #310000; --terminal: #260000; --bar: #450000; --icon: #330000; --icon-off: #3e0000; --name: #260000; --name-off: #390000; }
+#story, #terminal, #spells, #art { position: absolute; }
+#art { white-space: pre; pointer-events: none; isolation: isolate; }
+#story { overflow: hidden auto; scrollbar-width: none; background: var(--story); }
+#story .page { white-space: pre-wrap; overflow-wrap: break-word; }
+#terminal { background: var(--terminal); overflow: hidden; }
+#terminal .xterm-viewport, #terminal .xterm { background: transparent !important; }
+#terminal .scrollbar { opacity: 0; } #terminal:hover .scrollbar { opacity: .35; }
+#spells { display: flex; background: var(--bar); }
+#game.alone :is(#terminal, #spells) { visibility: hidden; }
+#game.ended #terminal { visibility: hidden; }
+#story .heading { font-weight: 700; margin-bottom: 1lh; }
+.sheet { position: absolute; z-index: -1; background: var(--story); }
+.untold { visibility: hidden; }
+.bold { font-weight: 700; }
+
+/* Kano's colours for words in the story */
+.c-r { color: #d94c4a } .c-g { color: #7dcf02 } .c-G { color: #d6fc49 } .c-b { color: #559bea } .c-y { color: #ffe229 } .c-o { color: #ff842a }
+.c-l { color: #aaa7fa } .c-c { color: #00ffee } .c-p { color: #c894f1 } .c-P { color: #eb98d2 } .c-B { color: #a2eabf }
+
+/* Spells, and what they say when pointed at */
+.spell { position: relative; cursor: default; user-select: none; }
+.spell pre { line-height: inherit; }
+.tip {
+  display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: max-content; max-width: 60ch; padding: 10px 14px;
+  white-space: pre-wrap; background: #191b19; border: 3px solid #38383f; color: #fff; font: 13px/1.35 "DejaVu Mono", monospace; letter-spacing: 0;
+}
+.dark .tip { background: #190000; border-color: #380000; }
+.tip em { font-style: normal; color: #ff0; }
+.spell:hover .tip { display: block; }
+.spell:nth-child(n + 6) .tip { left: auto; right: 0; }
+
+#caps { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 14px; align-items: center; padding: 8px 14px; background: #312c31; font: 600 16px/1.3 Nunito, sans-serif; letter-spacing: 0; }
+#caps[hidden] { display: none; }
+.dark #caps { background: #310000; }
+#caps p { margin: 0; } #caps strong { color: orange; font-weight: 800; } #caps em { color: #ff0; font-style: normal; }
+#spells.away { visibility: hidden; }
+
+/* ---- original */
+[data-skin="original"] #spells { gap: 20px; padding: 10px !important; }
+[data-skin="original"] .spell { width: 80px; height: 73px; background: var(--icon); text-align: center; font: 800 21px/23px Nunito, sans-serif; letter-spacing: 0; }
+[data-skin="original"] .spell img { display: block; margin: 0 auto; height: 50px; object-fit: none; }
+[data-skin="original"] .spell .name { display: block; background: var(--name); height: 23px; }
+[data-skin="original"] .locked { background: var(--icon-off); }
+[data-skin="original"] .locked .name { background: var(--name-off); }
+[data-skin="original"] .fresh { background: url(/images/overlay.gif) no-repeat, var(--icon); }
+
+/* ---- polished */
+#game[data-skin="polished"] { --story: #302d32; --terminal: #252227; --bar: #3b363e; --icon: #2b272e; }
+#game[data-skin="polished"].dark { --story: #330606; --terminal: #240303; --bar: #450a0a; --icon: #2b0404; }
+[data-skin="polished"] #spells { gap: calc(10px * var(--scale)); padding: calc(14px * var(--scale)) calc(40px * var(--scale)) !important; align-items: stretch; }
+[data-skin="polished"] .spell { zoom: var(--scale); flex: 1 1 0; min-width: 0; max-width: 132px; display: grid; grid-template: 34px 20px / 32px 1fr; column-gap: 9px; align-content: center; padding: 0 12px; background: var(--icon); border-radius: 6px; font: 600 14px/20px Nunito, sans-serif; letter-spacing: 0; }
+[data-skin="polished"] .spell img { width: 32px; align-self: center; }
+[data-skin="polished"] .spell .name { align-self: center; font: 700 17px/22px "DejaVu Mono", monospace; color: #ffe229; }
+[data-skin="polished"] .spell .power { grid-column: 1 / 3; color: #cfc8d4; white-space: nowrap; }
+[data-skin="polished"] .locked { background: none; border: 2px dashed #554e59; }
+[data-skin="polished"].dark .locked { border-color: #641c1c; }
+[data-skin="polished"] .fresh { box-shadow: 0 0 0 2px #ffe229; }
+
+/* ---- drawn skins share these */
+.a-line { color: var(--line); } .a-title { color: var(--title); font-weight: 700; } .a-cover { color: var(--cover); } .a-spine { color: var(--spine); }
+.a-title, .a-bar { font-size: var(--text); letter-spacing: var(--gap); }
+.a-bar { color: var(--story); background: #e8e3ea; }
+
+/* ---- boxes */
+#game[data-skin="boxes"] { --story: #2b2730; --terminal: #2b2730; --bar: #2b2730; --line: #85798f; --title: #fff; --off: #5a5163; }
+#game[data-skin="boxes"].dark { --story: #300000; --terminal: #300000; --bar: #300000; --line: #a04a44; --off: #5c1a17; }
+[data-skin="boxes"] #spells { gap: 1ch; justify-content: flex-start; padding-left: 1ch !important; }
+[data-skin="boxes"] .spell { text-align: center; color: #e2dbe8; }
+[data-skin="boxes"] .spell .power { display: block; color: #a89db3; }
+[data-skin="boxes"] .locked { color: var(--off); align-self: flex-start; }
+[data-skin="boxes"] .fresh { color: #ffe229; }
+
+/* ---- book */
+#game[data-skin="book"] { --story: #2d2a33; --terminal: #2d2a33; --bar: transparent; --line: #8d8398; --title: #fff; --cover: #c98350; --spine: #6b6276; --ribbon: #c98350; background: #1a171e; }
+#game[data-skin="book"].dark { --story: #330303; --terminal: #330303; --line: #a14c44; --cover: #7e2a22; --spine: #6d211b; --ribbon: #d94c4a; background: #1c0000; }
+[data-skin="book"] :is(#story, #terminal) { background: transparent; }
+[data-skin="book"] #spells { gap: 2ch; }
+[data-skin="book"] .spell { color: var(--ribbon); }
+[data-skin="book"] .spell b { color: #fff; }
+[data-skin="book"] .fresh b { color: #ffe229; }
+
+/* ---- column */
+#game[data-skin="column"] { --story: #262626; --terminal: #262626; --bar: #262626; --line: #5a5a5a; }
+#game[data-skin="column"].dark { --story: #260000; --terminal: #260000; --bar: #260000; --line: #7a2a26; }
+[data-skin="column"] #spells { flex-wrap: wrap; column-gap: 2ch; }
+[data-skin="column"] .name { color: #262626; background: #e8e3ea; padding: 0 1ch; }
+[data-skin="column"] .power { padding-left: 1ch; }
+[data-skin="column"] .fresh .name { background: #ffe229; }
+
+@media (prefers-reduced-motion: reduce) { .xterm-cursor-blink { animation: none !important; } }

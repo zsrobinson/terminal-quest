@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Terminal Quest</title>
+    <link rel="icon" href="/images/ls.png" />
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body>
+    <main id="game" class="normal alone">
+      <pre id="art" aria-hidden="true"></pre>
+      <section id="story" aria-label="Story" aria-live="polite"></section>
+      <section id="terminal" aria-label="Terminal"></section>
+      <footer id="spells" aria-label="Spellbook"></footer>
+      <aside id="caps" hidden>
+        <img src="/images/caps_lock.png" alt="" />
+        <p><strong>Watch out, Caps Lock is activated on your keyboard</strong><br />
+        Terminal commands are 'case sensitive' so have to be written with capital or lower case letters exactly as the
+        computer expects them, for example write <em>ls</em> not <em>LS</em>.</p>
+      </aside>
+    </main>
+  </body>
+</html>
