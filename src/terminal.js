@@ -7,7 +7,7 @@ const visible = (text) => text.replace(/\x1b\[[\d;]*m/g, "").length;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createTerminal(element) {
-  const term = new Terminal({ convertEol: true, cursorBlink: true, allowTransparency: true, scrollback: 2000, customGlyphs: false });
+  const term = new Terminal({ convertEol: true, cursorBlink: true, allowTransparency: true, scrollback: 2000, lineHeight: 1.28, theme: { background: "#00000000", foreground: "#ffffff", cursor: "#ffffff", cursorAccent: "#262626", selectionBackground: "#ffffff40" } });
   term.open(element);
   const history = [];
   let locked = false, listener = null;
@@ -113,6 +113,7 @@ export function createTerminal(element) {
 
   const api = {
     term, readLine, animate, listen, rate: 1,
+    forget() { history.length = 0; },
     write: (text) => term.write(text),
     lock(value) { locked = value; cursor(); },
     get locked() { return locked; },

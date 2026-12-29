@@ -8,6 +8,11 @@ const compile = async (path) => WebAssembly.compile(await (await fetch(asset(pat
 
 let py, files, coreutils, nano, user = "you";
 const spares = [];
+const STARTING = ["pyodide/pyodide.mjs", "pyodide/pyodide.asm.mjs", "pyodide/pyodide.asm.wasm", "pyodide/python_stdlib.zip", "game.tgz",
+  "wasm/coreutils.js", "wasm/coreutils.wasm", "wasm/nano.js", "wasm/nano.wasm"];
+
+/** Downloads everything into the browser's cache while the player is busy with something else. */
+export const fetchEarly = () => STARTING.forEach((path) => fetch(asset(path)).then((r) => r.arrayBuffer()).catch(() => {}));
 
 export async function loadPython() {
   const [{ loadPyodide }, game] = await Promise.all([
@@ -40,6 +45,9 @@ export const writeFile = (path, text) => {
   files.mkdirTree(path.slice(0, path.lastIndexOf("/")));
   files.writeFile(path, text);
 };
+
+export const makeFolder = (path) => files.mkdirTree(path);
+export const removeFolder = (path) => { try { files.rmdir(path); } catch { /* the player put something in it */ } };
 
 const instantiate = (wasm) => (imports, done) => {
   WebAssembly.instantiate(wasm, imports).then((instance) => done(instance, wasm));

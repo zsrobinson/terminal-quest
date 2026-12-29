@@ -1,33 +1,30 @@
-@import "@fontsource/dejavu-mono/400.css";
-@import "@fontsource/dejavu-mono/700.css";
-@import "@fontsource/iosevka/400.css";
-@import "@fontsource/iosevka/700.css";
-@import "@fontsource/departure-mono/400.css";
-@import "@fontsource/nunito/600.css";
-@import "@fontsource/nunito/800.css";
+@import "@fontsource/dejavu-mono/latin-400.css";
+@import "@fontsource/dejavu-mono/latin-700.css";
+@import "@fontsource/nunito/latin-600.css";
+@import "@fontsource/nunito/latin-800.css";
 
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #262626; }
-pre { margin: 0; font: inherit; letter-spacing: inherit; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #131114; }
 
+/* Every size is in em, so it all grows together. window.js sets the size of the letters. */
 #game {
-  position: relative; height: 100dvh; overflow: hidden; color: #fff; background: var(--story); font-synthesis: none;
-  font-variant-ligatures: none; font-feature-settings: "calt" 0, "liga" 0;
-  --story: #313131; --terminal: #262626; --bar: #454048; --icon: #332f35; --icon-off: #3e3940; --name: #262229; --name-off: #39343c;
+  position: relative; height: 100dvh; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr;
+  color: #fff; background: var(--story); font: 16px/1.5 "DejaVu Mono", monospace; font-variant-ligatures: none; transition: background-color .8s;
+  --story: #302d32; --terminal: #252227; --bar: #3b363e; --tile: #2b272e; --tile-off: #37323a; --edge: #4a444e; --accent: #ffe229;
+  --ui: "Nunito", system-ui, sans-serif;
 }
-#game.dark { --story: #310000; --terminal: #260000; --bar: #450000; --icon: #330000; --icon-off: #3e0000; --name: #260000; --name-off: #390000; }
-#story, #terminal, #spells, #art { position: absolute; }
-#art { white-space: pre; pointer-events: none; isolation: isolate; }
-#story { overflow: hidden auto; scrollbar-width: none; background: var(--story); }
+#game.dark { --story: #330606; --terminal: #240303; --bar: #450a0a; --tile: #2b0404; --tile-off: #3d0808; --edge: #611616; }
+
+/* ---- Story, terminal and spellbook */
+#story { overflow: hidden auto; scrollbar-width: none; padding: 2.4em 3em; line-height: var(--line, 1.5); background: var(--story); transition: background-color .8s; }
 #story .page { white-space: pre-wrap; overflow-wrap: break-word; }
-#terminal { background: var(--terminal); overflow: hidden; }
-#terminal .xterm-viewport, #terminal .xterm { background: transparent !important; }
-#terminal .scrollbar { opacity: 0; } #terminal:hover .scrollbar { opacity: .35; }
-#spells { display: flex; background: var(--bar); }
-#game.alone :is(#terminal, #spells) { visibility: hidden; }
-#game.ended #terminal { visibility: hidden; }
-#story .heading { font-weight: 700; margin-bottom: 1lh; }
-.sheet { position: absolute; z-index: -1; background: var(--story); }
+#story .heading { font-weight: 700; margin-bottom: var(--line, 1.5em); }
+#terminal { padding: 2.4em 1.2em 1.2em 2.4em; min-width: 0; background: var(--terminal); transition: background-color .8s, opacity .5s; }
+#terminal > div { height: 100%; }
+#terminal .xterm :is(.xterm-viewport, .xterm-scrollable-element) { background: transparent !important; }
+#terminal .scrollbar { opacity: 0; transition: opacity .2s; }
+#terminal:hover .scrollbar { opacity: .35; }
+#spells { grid-column: 1 / 3; display: flex; gap: .7em; padding: 1em 3em; background: var(--bar); transition: background-color .8s, opacity .5s; }
 .untold { visibility: hidden; }
 .bold { font-weight: 700; }
 
@@ -35,74 +32,82 @@ pre { margin: 0; font: inherit; letter-spacing: inherit; }
 .c-r { color: #d94c4a } .c-g { color: #7dcf02 } .c-G { color: #d6fc49 } .c-b { color: #559bea } .c-y { color: #ffe229 } .c-o { color: #ff842a }
 .c-l { color: #aaa7fa } .c-c { color: #00ffee } .c-p { color: #c894f1 } .c-P { color: #eb98d2 } .c-B { color: #a2eabf }
 
-/* Spells, and what they say when pointed at */
-.spell { position: relative; cursor: default; user-select: none; }
-.spell pre { line-height: inherit; }
+.spell { position: relative; flex: 0 0 5.3em; display: grid; justify-items: center; align-content: center; height: 5.3em; border-radius: .55em; background: var(--tile); cursor: default; user-select: none; }
+.spell img { width: 3em; height: 3em; object-fit: contain; }
+.spell span { font: 800 1.12em/1.2 var(--ui); }
+.locked { background: var(--tile-off); }
+.fresh { box-shadow: 0 0 0 2px var(--accent); animation: learn .7s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes learn { from { transform: scale(.7); opacity: 0; box-shadow: 0 0 0 1.2em transparent; } }
 .tip {
-  display: none; position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 5; width: max-content; max-width: 60ch; padding: 10px 14px;
-  white-space: pre-wrap; background: #191b19; border: 3px solid #38383f; color: #fff; font: 13px/1.35 "DejaVu Mono", monospace; letter-spacing: 0;
+  display: none; position: absolute; left: 0; bottom: calc(100% + .9em); z-index: 5; width: max-content; max-width: min(62ch, 90vw); padding: 1em 1.2em;
+  white-space: pre-wrap; background: #191b19; border: 1px solid var(--edge); border-radius: .55em; box-shadow: 0 .6em 2em #0006; font-size: .87em;
 }
-.dark .tip { background: #190000; border-color: #380000; }
+.dark .tip { background: #190000; }
 .tip em { font-style: normal; color: #ff0; }
 .spell:hover .tip { display: block; }
-.spell:nth-child(n + 6) .tip { left: auto; right: 0; }
 
-#caps { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 14px; align-items: center; padding: 8px 14px; background: #312c31; font: 600 16px/1.3 Nunito, sans-serif; letter-spacing: 0; }
+#caps { position: absolute; inset: auto 0 0; display: flex; gap: 1.2em; align-items: center; min-height: 7.3em; padding: 1em 3em; font: 600 1em/1.45 var(--ui); }
 #caps[hidden] { display: none; }
-.dark #caps { background: #310000; }
-#caps p { margin: 0; } #caps strong { color: orange; font-weight: 800; } #caps em { color: #ff0; font-style: normal; }
-#spells.away { visibility: hidden; }
+#caps strong { color: orange; font-weight: 800; } #caps em { color: #ff0; font-style: normal; font-family: "DejaVu Mono", monospace; }
+#spells.away > * { visibility: hidden; }
 
-/* ---- original */
-[data-skin="original"] #spells { gap: 20px; padding: 10px !important; }
-[data-skin="original"] .spell { width: 80px; height: 73px; background: var(--icon); text-align: center; font: 800 21px/23px Nunito, sans-serif; letter-spacing: 0; }
-[data-skin="original"] .spell img { display: block; margin: 0 auto; height: 50px; object-fit: none; }
-[data-skin="original"] .spell .name { display: block; background: var(--name); height: 23px; }
-[data-skin="original"] .locked { background: var(--icon-off); }
-[data-skin="original"] .locked .name { background: var(--name-off); }
-[data-skin="original"] .fresh { background: url(/images/overlay.gif) no-repeat, var(--icon); }
+/* ---- Scenes. Only one shows at a time. */
+#menu, #splash { position: absolute; inset: 0; display: none; place-items: center; background: var(--story); }
+[data-scene="menu"] #menu, [data-scene="splash"] #splash { display: grid; }
+.alone :is(#terminal, #spells) { opacity: 0; }
+#game:not([data-scene]) > * { visibility: hidden; }
 
-/* ---- polished */
-#game[data-skin="polished"] { --story: #302d32; --terminal: #252227; --bar: #3b363e; --icon: #2b272e; }
-#game[data-skin="polished"].dark { --story: #330606; --terminal: #240303; --bar: #450a0a; --icon: #2b0404; }
-[data-skin="polished"] #spells { gap: calc(10px * var(--scale)); padding: calc(14px * var(--scale)) calc(40px * var(--scale)) !important; align-items: stretch; }
-[data-skin="polished"] .spell { zoom: var(--scale); flex: 1 1 0; min-width: 0; max-width: 132px; display: grid; grid-template: 34px 20px / 32px 1fr; column-gap: 9px; align-content: center; padding: 0 12px; background: var(--icon); border-radius: 6px; font: 600 14px/20px Nunito, sans-serif; letter-spacing: 0; }
-[data-skin="polished"] .spell img { width: 32px; align-self: center; }
-[data-skin="polished"] .spell .name { align-self: center; font: 700 17px/22px "DejaVu Mono", monospace; color: #ffe229; }
-[data-skin="polished"] .spell .power { grid-column: 1 / 3; color: #cfc8d4; white-space: nowrap; }
-[data-skin="polished"] .locked { background: none; border: 2px dashed #554e59; }
-[data-skin="polished"].dark .locked { border-color: #641c1c; }
-[data-skin="polished"] .fresh { box-shadow: 0 0 0 2px #ffe229; }
+#game[data-scene="intro"] { --story: #131114; --terminal: #131114; }
+[data-scene="intro"] :is(#story, #spells, .scrollbar) { display: none; }
+[data-scene="intro"] #terminal { grid-area: 1 / 1 / 3 / 3; opacity: 1; padding: 11vh 11vw; transition: none; }
+[data-scene="intro"].bleed #terminal { padding: 0; }
 
-/* ---- drawn skins share these */
-.a-line { color: var(--line); } .a-title { color: var(--title); font-weight: 700; } .a-cover { color: var(--cover); } .a-spine { color: var(--spine); }
-.a-title, .a-bar { font-size: var(--text); letter-spacing: var(--gap); }
-.a-bar { color: var(--story); background: #e8e3ea; }
+[data-scene="end"] :is(#terminal, #spells) { display: none; }
+[data-scene="end"] #story { grid-area: 1 / 1 / 3 / 3; display: grid; place-content: center; padding: 0; font-size: min(1em, 2.2vw); line-height: 1.3; }
+[data-scene="end"] #story .page { white-space: pre; }
 
-/* ---- boxes */
-#game[data-skin="boxes"] { --story: #2b2730; --terminal: #2b2730; --bar: #2b2730; --line: #85798f; --title: #fff; --off: #5a5163; }
-#game[data-skin="boxes"].dark { --story: #300000; --terminal: #300000; --bar: #300000; --line: #a04a44; --off: #5c1a17; }
-[data-skin="boxes"] #spells { gap: 1ch; justify-content: flex-start; padding-left: 1ch !important; }
-[data-skin="boxes"] .spell { text-align: center; color: #e2dbe8; }
-[data-skin="boxes"] .spell .power { display: block; color: #a89db3; }
-[data-skin="boxes"] .locked { color: var(--off); align-self: flex-start; }
-[data-skin="boxes"] .fresh { color: #ffe229; }
+/* Kano's loading picture; its words are set as text so they stay sharp. */
+#splash { align-content: center; gap: 1.6em; animation: appear .4s .15s both; }
+#splash i { width: 26em; max-width: 80vw; aspect-ratio: 612 / 430; background: url(/images/splash.png) 60% 9% / 122.6% no-repeat; }
+#splash p { padding: .55em 1.3em; border-radius: .4em; background: var(--terminal); font: 800 1.2em/1.4 var(--ui); animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes breathe { to { opacity: .55; } }
 
-/* ---- book */
-#game[data-skin="book"] { --story: #2d2a33; --terminal: #2d2a33; --bar: transparent; --line: #8d8398; --title: #fff; --cover: #c98350; --spine: #6b6276; --ribbon: #c98350; background: #1a171e; }
-#game[data-skin="book"].dark { --story: #330303; --terminal: #330303; --line: #a14c44; --cover: #7e2a22; --spine: #6d211b; --ribbon: #d94c4a; background: #1c0000; }
-[data-skin="book"] :is(#story, #terminal) { background: transparent; }
-[data-skin="book"] #spells { gap: 2ch; }
-[data-skin="book"] .spell { color: var(--ribbon); }
-[data-skin="book"] .spell b { color: #fff; }
-[data-skin="book"] .fresh b { color: #ffe229; }
+/* ---- Menu */
+.panel { display: grid; gap: 1em; justify-items: stretch; min-width: 31em; max-width: 94vw; padding: 2.6em 3em; border-radius: 1em; background: var(--bar); font: 600 1.12em/1.4 var(--ui); text-align: center; animation: appear .25s; }
+.panel h1 { font: 800 1.55em/1.2 var(--ui); }
+.panel h1 + p { margin-bottom: .7em; }
+.panel button { padding: .85em 1.2em; border: 0; border-radius: .5em; background: var(--tile); color: #fff; font: 800 1em/1.2 var(--ui); cursor: pointer; outline: 3px solid transparent; transition: outline-color .12s; }
+.panel button:is(:focus, :hover) { outline-color: #b1b3c9; }
+.panel button:disabled { background: var(--tile-off); color: #6d6572; cursor: default; outline: none; }
+.panel .row { display: flex; gap: 1.4em; margin: .6em 0; justify-content: center; }
+.panel .grid { display: grid; grid-template-columns: repeat(7, 3.4em); gap: .7em; }
+.panel .grid button { padding: 0; height: 3.4em; }
+.panel .info { min-height: 4em; }
+.panel h2 { font: 800 1.3em/1.4 var(--ui); }
 
-/* ---- column */
-#game[data-skin="column"] { --story: #262626; --terminal: #262626; --bar: #262626; --line: #5a5a5a; }
-#game[data-skin="column"].dark { --story: #260000; --terminal: #260000; --bar: #260000; --line: #7a2a26; }
-[data-skin="column"] #spells { flex-wrap: wrap; column-gap: 2ch; }
-[data-skin="column"] .name { color: #262626; background: #e8e3ea; padding: 0 1ch; }
-[data-skin="column"] .power { padding-left: 1ch; }
-[data-skin="column"] .fresh .name { background: #ffe229; }
+/* ---- Phones: the story above, the terminal below, the spells in a strip that slides */
+@media (max-width: 860px) {
+  #game { grid-template: minmax(0, 1fr) minmax(0, 1fr) auto / 100%; }
+  #story { padding: 1.4em 1.4em; }
+  #terminal { padding: 1em 0 0 1.4em; }
+  #spells { grid-column: 1; gap: .6em; padding: .7em 1.4em; overflow-x: auto; scrollbar-width: none; }
+  .spell { flex-basis: 4.4em; height: 4.2em; } .spell img { width: 2.2em; height: 2.2em; }
+  .spell.locked { display: none; }
+  .tip { position: fixed; left: 1.4em; bottom: 6.5em; }
+  [data-scene="intro"] #terminal, [data-scene="end"] #story { grid-area: 1 / 1 / 4 / 2; }
+  [data-scene="intro"] #terminal { padding: 3em 1.6em; }
+  .panel { min-width: 0; padding: 2em 1.5em; font-size: 1.35em; }
+  .panel .row { flex-direction: column; }
+  .panel .grid { grid-template-columns: repeat(5, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { *, .xterm-cursor-blink { animation: none !important; transition: none !important; } }
 
-@media (prefers-reduced-motion: reduce) { .xterm-cursor-blink { animation: none !important; } }
+/* ---- Two other looks: ?look=panels and ?look=sheet */
+#game[data-look="panels"][data-scene="quest"] { gap: .9em; padding: .9em .9em 0; background: var(--bar); }
+#game[data-look="panels"][data-scene="quest"] :is(#story, #terminal) { border-radius: .9em; }
+#game[data-look="panels"][data-scene="quest"] #spells { margin: -.9em -.9em 0; padding: .9em 3.9em 1.1em; }
+#game[data-look="sheet"] { --story: #29262b; --terminal: #29262b; --bar: #29262b; --tile: #3a353e; --tile-off: #312d34; }
+#game[data-look="sheet"].dark { --story: #2d0404; --terminal: #2d0404; --bar: #2d0404; --tile: #4d0f0f; --tile-off: #3a0808; }
+#game[data-look="sheet"][data-scene="quest"] #terminal { box-shadow: inset 1px 0 var(--edge); }
+#game[data-look="sheet"][data-scene="quest"] #spells { justify-content: center; box-shadow: inset 0 1px var(--edge); }

@@ -2,28 +2,36 @@ import "./style.css";
 import { createStory } from "./story.js";
 import { createTerminal } from "./terminal.js";
 import { createWindow } from "./window.js";
+import { chooseChallenge } from "./menu.js";
+import { intro } from "./intro.js";
 import { playSound, played, settings } from "./sounds.js";
 import * as programs from "./programs.js";
 
-// ?skin=boxes picks a look; ?at=4.2 starts at a challenge and step; ?name=sam skips the question; ?rate=50 is for tests.
+// ?intro plays the beginning again. The rest are for tests: ?at=4.2 starts at a challenge and step, ?name=sam names the
+// player, ?rate=50 hurries the typing and ?mute is silent.
 const ask = new URLSearchParams(location.search);
 const rate = Number(ask.get("rate")) || 1;
 const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms / rate));
 
-const terminal = createTerminal($("terminal"));
+if (ask.has("look")) $("game").dataset.look = ask.get("look");
+const terminal = createTerminal($("terminal").firstElementChild);
 const story = createStory($("story"));
 story.rate = terminal.rate = settings.rate = rate;
 settings.muted = ask.has("mute");
 const ART = "/game/linux_story/ascii_assets/story_files/";
-const window_ = createWindow(terminal, (name) => programs.readFile(`${ART}${name}_tooltip`));
+const view = createWindow(terminal, (name) => programs.readFile(`${ART}${name}_tooltip`));
 
-let game, titles, python;
+// ---- What is remembered between visits: the player's name, and Kano's own record of how far they got.
+
 const SAVE = "terminal-quest";
 const statePath = (name) => `/home/${name}/.kanoprofile/apps/linux-story/state.json`;
 const saved = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
+const save = (name) => { try { localStorage.setItem(SAVE, JSON.stringify({ name, state: programs.readFile(statePath(name)) })); } catch { /* private window */ } };
 
 // ---- The window's side. Messages are shown one after another, and the terminal waits while they are typed.
 
+let game, python;
 let telling = Promise.resolve(), queued = 0;
 
 function tell(message) {
@@ -33,20 +41,16 @@ function tell(message) {
 }
 
 async function show(m) {
-  if ("dark" in m) return window_.dark(m.dark);
+  if ("dark" in m) return view.dark(m.dark);
   if ("hint" in m) return story.type(m.hint);
   if ("exit" in m) return;
-  const title = titles[m.challenge];
   story.clear();
-  window_.head({ challenge: m.challenge, title: title ? `Challenge ${m.challenge}: ${title}` : "Introduction" });
-  if (window_.header === "original")
-    story.print(`\n-------------------\n\n${m.challenge === "0" ? "INTRODUCTION" : `CHALLENGE ${m.challenge}`}\n\n-------------------\n\n`);
-  else if (window_.header) story.heading(title ? `Challenge ${m.challenge}: ${title}` : "Introduction");
+  story.heading(m.challenge === "0" ? "INTRODUCTION" : `CHALLENGE ${m.challenge}`);
   if (m.xp) await story.type(m.xp);
   if (m.print_text) story.print(`${m.print_text}\n\n`);
   await story.type(m.story);
-  window_.open();
-  window_.teach(m.spells, m.highlighted);
+  view.alone(false);
+  view.teach(m.spells, m.highlighted);
 }
 
 // ---- The terminal's side. Events are played strictly in order.
@@ -71,7 +75,7 @@ async function play(json) {
   }
 }
 
-const frames = (name) => programs.readFile(ART + name).replace(/\n$/, "").split(/^---\n?/m).map((f) => f.replace(/\n$/, "").split("\n"));
+const frames = (name) => programs.readFile(ART + name).replace(/(\n---)?\n*$/, "").split(/^---\n/m).map((f) => f.replace(/\n$/, "").split("\n"));
 
 async function openNano(e) {
   await programs.runNano(e, {
@@ -83,15 +87,30 @@ async function openNano(e) {
 }
 
 let over = false, asking = false, turns = 0;
+
+/** The banner rises into place a line at a time. The original then closed; here, any key goes back to the menu. */
 async function finish() {
   over = true;
   await telling;
-  $("game").classList.add("ended");
-  story.clear();
-  story.print(programs.readFile(ART + "finished_terminal_quest") ?? "");
+  view.scene("end");
+  const lines = programs.readFile(ART + "finished_terminal_quest").trimEnd().split("\n");
+  for (let i = lines.length; i >= 0; i--) {
+    story.clear();
+    story.print("\n".repeat(i) + lines.slice(0, lines.length - i).join("\n"));
+    await sleep(200);
+  }
+  await sleep(3000);
+  for (const event of ["keydown", "pointerdown"]) addEventListener(event, () => { location.href = location.pathname; }, { once: true });
 }
 
 async function quest(name, challenge, step) {
+  view.alone(true);
+  view.scene("quest");
+  terminal.write("\x1b[2J\x1b[3J\x1b[H");
+  addEventListener("keydown", (e) => view.capsLock(!!e.getModifierState?.("CapsLock")));
+  addEventListener("keyup", (e) => view.capsLock(!!e.getModifierState?.("CapsLock")));
+  terminal.forget();
+  terminal.term.focus();
   await play(game.start(challenge, step));
   while (!over) {
     const line = await terminal.readLine(game.prompt(), { complete: (text, at) => JSON.parse(game.complete(text, at)) });
@@ -101,61 +120,73 @@ async function quest(name, challenge, step) {
       await play(game.finish());
     } catch (error) { asking = false; report(error); } // a fault in one line should cost that line, not the game
     turns++;
-    localStorage.setItem(SAVE, JSON.stringify({ ...saved(), name, state: programs.readFile(statePath(name)) }));
+    save(name);
   }
 }
 
 // ---- Starting
 
-const clean = (text) => text.toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20);
-
-async function main() {
-  await window_.wear(ask.get("skin") ?? "original");
-  const loading = Promise.all([programs.loadPython(), programs.loadPrograms()]);
-  const save = saved();
-  let name = clean(ask.get("name") ?? save.name ?? "");
-  if (!name) {
-    window_.open();
-    terminal.term.focus();
-    while (!name) name = clean(await terminal.readLine("What's your name? "));
-    terminal.write("\x1b[2J\x1b[H");
-    $("game").classList.add("alone");
-  }
-  const [py] = await loading;
-  python = py;
+async function load(name, state) {
+  [python] = await Promise.all([programs.loadPython(), programs.loadPrograms()]);
   await programs.startPrograms(name);
-  py.globals.set("home", `/home/${name}`);
-  py.runPython(`
+  python.globals.set("home", `/home/${name}`);
+  python.runPython(`
 import os, sys
 os.makedirs(home, exist_ok=True); os.environ["HOME"] = home
 sys.path[:0] = ["/game", "/game/web"]
 import warnings; warnings.simplefilter("ignore")
 import bridge`);
-  const bridge = py.pyimport("bridge");
-  bridge.Popen.run = (args, cwd) => py.toPy(programs.runCommand(JSON.parse(args), cwd));
-  if (save.state && save.name === name) programs.writeFile(statePath(name), save.state);
+  const bridge = python.pyimport("bridge");
+  bridge.Popen.run = (args, cwd) => python.toPy(programs.runCommand(JSON.parse(args), cwd));
+  if (state) programs.writeFile(statePath(name), state);
   game = bridge.game;
   game.load(name);
-  titles = JSON.parse(py.runPython("import json; from linux_story.titles import challenges; json.dumps({k: v['title'] for k, v in challenges.items()})"));
+}
 
-  const level = save.name === name && save.state ? JSON.parse(save.state).level ?? 0 : 0;
-  const [challenge, step] = (ask.get("at") ?? (level ? `${Math.min(level + 1, 46)}.1` : "0.1")).split(".").map(Number);
-  window.addEventListener("keydown", (e) => window_.capsLock(e.getModifierState("CapsLock")));
-  terminal.term.focus();
-  $("game").classList.add("ready");
-  quest(name, challenge, step || 1).catch(report);
+async function main() {
+  await view.loadFonts();
+  const { name: known, state } = ask.has("intro") ? {} : saved();
+  const name = ask.get("name") ?? known;
+
+  if (!name) {
+    view.scene("intro");
+    terminal.term.focus();
+    programs.fetchEarly();
+    const chosen = await intro({
+      terminal, view,
+      frames: () => frames("rabbit-animation"),
+      async load(who) {
+        await load(who);
+        const home = `/home/${who}`;
+        programs.makeFolder(`${home}/rabbithole`);
+        return async (line) => (await programs.runShell({ line, cwd: home })).text;
+      },
+    });
+    programs.removeFolder(`/home/${chosen}/rabbithole`);
+    save(chosen);
+    return quest(chosen, 0, 1);
+  }
+
+  view.scene("splash");
+  await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted, 30))); // loading keeps the page busy
+  await load(name, state);
+  if (ask.has("at")) return quest(name, ...ask.get("at").split(".").map(Number));
+  const level = state ? JSON.parse(state).level ?? 0 : 0;
+  if (!level) return quest(name, 0, 1);
+  view.scene("menu");
+  const titles = JSON.parse(python.runPython("import json, linux_story.titles as t; json.dumps({'chapters': t.chapters, 'challenges': t.challenges})"));
+  return quest(name, await chooseChallenge($("menu"), { ...titles, level }), 1);
 }
 
 function report(error) {
   console.error(error);
-  (window.quest.errors ??= []).push(String(error.stack ?? error));
+  window.quest.errors.push(String(error.stack ?? error));
 }
 
 // What the tests look at.
 window.quest = {
-  terminal, story, window: window_, programs, played, errors: [],
+  terminal, story, programs, played, errors: [],
   get at() { return game?.at?.toJs?.() ?? null; },
-  get game() { return game; },
   python: (code) => python.runPython(code),
   get idle() { return queued === 0 && terminal.waiting; },
   get over() { return over; },

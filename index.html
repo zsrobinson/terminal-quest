@@ -2,16 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <title>Terminal Quest</title>
-    <link rel="icon" href="/images/ls.png" />
+    <meta name="description" content="Story to teach people basic Linux commands via a text based adventure game style." />
+    <meta name="theme-color" content="#252227" />
+    <meta property="og:title" content="Terminal Quest" />
+    <meta property="og:description" content="Story to teach people basic Linux commands via a text based adventure game style." />
+    <meta property="og:image" content="https://quest.zsrobinson.com/share.png" />
+    <link rel="canonical" href="https://quest.zsrobinson.com/" />
+    <link rel="icon" href="/icon.png" />
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
-    <main id="game" class="normal alone">
-      <pre id="art" aria-hidden="true"></pre>
-      <section id="story" aria-label="Story" aria-live="polite"></section>
-      <section id="terminal" aria-label="Terminal"></section>
+    <main id="game" class="alone">
+      <section id="story" aria-label="Story"></section>
+      <section id="terminal" aria-label="Terminal"><div></div></section>
       <footer id="spells" aria-label="Spellbook"></footer>
       <aside id="caps" hidden>
         <img src="/images/caps_lock.png" alt="" />
@@ -19,6 +24,8 @@
         Terminal commands are 'case sensitive' so have to be written with capital or lower case letters exactly as the
         computer expects them, for example write <em>ls</em> not <em>LS</em>.</p>
       </aside>
+      <section id="menu"></section>
+      <section id="splash"><i></i><p>LOADING TERMINAL QUEST...</p></section>
     </main>
   </body>
 </html>

@@ -3,12 +3,11 @@ import { readFileSync } from "node:fs";
 
 const helper = readFileSync(new URL("player.py", import.meta.url), "utf8");
 
-export async function open(browser, url, query = "", { width = 1280, height = 800, scale = 1 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale });
-  const page = await context.newPage(), problems = [];
+export async function open(page, query) {
+  const problems = [];
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("requestfailed", (r) => problems.push(`failed to load ${r.url()}`));
-  await page.goto(`${url}/?${query}`);
+  await page.goto(`/?mute&rate=2000&${query}`);
   const robot = {
     page, problems,
     idle: (timeout = 15000) => page.waitForFunction(() => window.quest?.idle || window.quest?.over, null, { timeout }),
@@ -24,7 +23,7 @@ export async function open(browser, url, query = "", { width = 1280, height = 80
     over: () => page.evaluate(() => quest.over),
     errors: async () => [...problems, ...(await page.evaluate(() => quest.errors))],
   };
-  await robot.idle(40000);
+  await robot.idle(60000);
   await page.evaluate((code) => quest.python(code), helper);
   return robot;
 }

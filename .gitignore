@@ -1,5 +1,9 @@
 node_modules/
-public/
+public/*/
+public/game.tgz
+test-results/
+playwright-report/
+.wrangler/
 /dist/
 wasm/out/
 wasm/src/*.tar.*

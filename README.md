@@ -1,17 +1,40 @@
 # Terminal Quest on the web
 
-Kano's [Terminal Quest](https://github.com/KanoComputing/terminal-quest) running in a browser: its own Python game, the real
-GNU commands and Kano's nano, all compiled to WebAssembly. No server and no virtual machine. This is an unofficial fan project.
+Kano's [Terminal Quest](https://github.com/KanoComputing/terminal-quest), and the white rabbit that used to lead to it, running
+in a browser at [quest.zsrobinson.com](https://quest.zsrobinson.com). It is Kano's own Python game with the real GNU commands
+and Kano's nano, all compiled to WebAssembly. There is no server and no virtual machine. This is an unofficial fan project.
 
-    npm install
-    npm run build
-    npm run preview
+```sh
+npm install
+npm run build
+npm run preview
+```
 
-`?skin=` picks a look: `original`, `polished`, `boxes`, `book` or `column`. Progress is kept in the browser.
+Progress is kept in the browser. `?intro` plays the beginning again.
 
 - `game/` is Kano's code, unchanged. `game/web/bridge.py` connects it to the page.
-- `src/` is the page. `wasm/build.sh` rebuilds the commands and nano; the results are in `wasm/dist/`.
-- `npm test` has a robot play every challenge, then checks mistakes, keys, nano, saving, timing and layout.
-  It needs Playwright. `tests/browsers.sh` does the same in Firefox and WebKit.
+- `src/` is the page. `src/intro.js` and `src/menu.js` follow Kano's originals.
+- `wasm/build.sh` rebuilds the commands and nano. The results are kept in `wasm/dist/`, so a normal build doesn't need it.
 
-The game is GPL-2.0 (`game/LICENSE`); nano and coreutils are GPL-3.0. Sound credits are in `game/media/`.
+## Tests
+
+`npm test` plays the whole game in Chromium, Firefox and WebKit, then checks the beginning, the menu, mistakes, keys, nano,
+saving, timing and layout. It needs `npm run build` first, and `npx playwright install` once.
+
+The tests type every answer, so `tests/` spoils the story.
+
+## Deployment
+
+Pushing to `main` deploys, through [Cloudflare Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/):
+
+- Production branch: `main`. Root directory: `/`.
+- Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+
+The addresses are in `wrangler.jsonc`. `worker/index.js` redirects `terminal-quest.zsrobinson.com`. GitHub Actions runs the tests
+and needs no Cloudflare credentials.
+
+## Credits
+
+Terminal Quest and the introduction are Copyright Kano Computing Ltd. and licensed under the GNU GPL v2 (`game/LICENSE`), and so
+is the rest of this repository. nano and the GNU coreutils are separate programs under the GPL v3; `wasm/` has their sources or
+says where they come from. Sound credits are in `game/media/`.
