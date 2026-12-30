@@ -104,6 +104,7 @@ test("the beginning: rain, a name, the password and the rabbit @phone", async ({
   await page.keyboard.type("cd rabbithole"); await page.keyboard.press("Enter");
   await page.waitForFunction(() => quest.at && quest.idle, null, { timeout: 60_000 });
   assert.match(await page.evaluate(() => quest.story.text()), /^INTRODUCTION.*Hello Sam/s);
+  assert.doesNotMatch(await page.evaluate(misfits), /out of its pane|under the spells/); // sized again after the intro
   assert.deepEqual([...problems, ...(await page.evaluate(() => quest.errors))], []);
 });
 
@@ -148,24 +149,28 @@ test("the story is typed at the original's speed", async ({ page }) => {
   assert.doesNotMatch(await page.evaluate(() => quest.terminal.text()), /early/, "keys wait until the story is told");
 });
 
+/** What doesn't fit in the window, in words. */
+const misfits = () => {
+  const box = (s) => document.querySelector(s).getBoundingClientRect(), { cols, rows } = quest.terminal.term;
+  const spells = [...document.querySelectorAll(".spell")].map((e) => e.getBoundingClientRect()), screen = box(".xterm-screen"), story = box("#story");
+  const letter = document.createElement("span");
+  letter.textContent = "x".repeat(50); letter.style.cssText = "position:absolute;white-space:pre";
+  document.querySelector("#story").append(letter);
+  const width = letter.getBoundingClientRect().width / 50; letter.remove();
+  return [
+    spells.length < 9 && "spells are missing", Math.max(...spells.map((r) => r.right)) > innerWidth && innerWidth > 860 && "spells run off the side",
+    Math.max(...spells.map((r) => r.bottom)) > innerHeight && "spells run off the bottom", screen.right > innerWidth && "the terminal runs off the side",
+    Math.max(screen.bottom, ...[...document.querySelectorAll(".xterm .scrollbar")].map((e) => e.getBoundingClientRect().bottom)) > box("#terminal").bottom && "the terminal runs out of its pane", story.bottom > box("#spells").top + 1 && "the story runs under the spells",
+    (cols < 46 || rows < 14) && `the terminal is only ${cols} by ${rows}`, Math.abs(screen.width / cols - width) > 0.6 && "the terminal measured the wrong font",
+  ].filter(Boolean).join(", ");
+};
+
 test("everything fits, from a small laptop to a big screen", async ({ page }) => {
   const robot = await open(page, "name=sam&at=44.1");
+  await expect.poll(() => page.evaluate(misfits), { message: "as it starts", timeout: 5000 }).toBe("");
   for (const [width, height] of [[1024, 600], [1280, 720], [1366, 650], [1920, 1080], [2560, 1300], [800, 900]]) {
     await page.setViewportSize({ width, height });
-    await expect.poll(() => page.evaluate(() => {
-      const box = (s) => document.querySelector(s).getBoundingClientRect(), { cols, rows } = quest.terminal.term;
-      const spells = [...document.querySelectorAll(".spell")].map((e) => e.getBoundingClientRect()), screen = box(".xterm-screen"), story = box("#story");
-      const letter = document.createElement("span");
-      letter.textContent = "x".repeat(50); letter.style.cssText = "position:absolute;white-space:pre";
-      document.querySelector("#story").append(letter);
-      const width = letter.getBoundingClientRect().width / 50; letter.remove();
-      return [
-        spells.length < 9 && "spells are missing", Math.max(...spells.map((r) => r.right)) > innerWidth && innerWidth > 860 && "spells run off the side",
-        Math.max(...spells.map((r) => r.bottom)) > innerHeight && "spells run off the bottom", screen.right > innerWidth && "the terminal runs off the side",
-        screen.bottom > box("#spells").top && "the terminal runs under the spells", story.bottom > box("#spells").top + 1 && "the story runs under the spells",
-        (cols < 46 || rows < 14) && `the terminal is only ${cols} by ${rows}`, Math.abs(screen.width / cols - width) > 0.6 && "the terminal measured the wrong font",
-      ].filter(Boolean).join(", ");
-    }), { message: `${width} by ${height}`, timeout: 5000 }).toBe("");
+    await expect.poll(() => page.evaluate(misfits), { message: `${width} by ${height}`, timeout: 5000 }).toBe("");
   }
   await clean(robot);
 });

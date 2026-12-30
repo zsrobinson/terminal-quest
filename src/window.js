@@ -41,11 +41,13 @@ export function createWindow(terminal, tooltip) {
     for (const [number, name] of [[226, "yellow"], [231, "text"], [69, "blue"], [118, "green"]]) extendedAnsi[number - 16] = is(name);
     term.options.theme = {
       ...term.options.theme, extendedAnsi, foreground: is("text"), cursor: is("text"), cursorAccent: is("deep"), red: is("red"), green: is("green"),
+      scrollbarSliderBackground: is("raised"), scrollbarSliderHoverBackground: is("edge"), scrollbarSliderActiveBackground: is("edge"),
     };
   }
   paint();
 
   addEventListener("resize", fit);
+  new ResizeObserver(() => requestAnimationFrame(fit)).observe($("terminal")); // and when a scene gives it more or less room
   visualViewport?.addEventListener("resize", () => { fit(); scrollTo(0, 0); }); // a phone's keyboard opening
   $("spells").addEventListener("mousedown", (e) => e.preventDefault()); // keep the keyboard in the terminal
 
@@ -77,7 +79,7 @@ export function createWindow(terminal, tooltip) {
   return {
     loadFonts, fit, teach,
     scene(name) { game.dataset.scene = name; fit(); },
-    dark: (on) => game.classList.toggle("dark", on),
+    dark(on) { game.classList.toggle("dark", on); paint(); },
     /** The original opens with the story alone, then brings in the terminal and spellbook. */
     alone: (on) => game.classList.toggle("alone", on),
     /** The intro's pictures use the whole screen; its words keep away from the edges, as on a television. */
