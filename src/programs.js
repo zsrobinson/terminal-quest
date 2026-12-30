@@ -4,7 +4,12 @@ import { openpty } from "xterm-pty";
 
 const asset = (path) => new URL(import.meta.env.BASE_URL + path, location.href).href;
 const module = (path) => import(/* @vite-ignore */ asset(path));
-const compile = async (path) => WebAssembly.compile(await (await fetch(asset(path))).arrayBuffer());
+async function download(path) {
+  const response = await fetch(asset(path));
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response.arrayBuffer();
+}
+const compile = async (path) => WebAssembly.compile(await download(path));
 
 let py, files, coreutils, nano, user = "you";
 const spares = [];
@@ -12,12 +17,13 @@ const STARTING = ["pyodide/pyodide.mjs", "pyodide/pyodide.asm.mjs", "pyodide/pyo
   "wasm/coreutils.js", "wasm/coreutils.wasm", "wasm/nano.js", "wasm/nano.wasm"];
 
 /** Downloads everything into the browser's cache while the player is busy with something else. */
-export const fetchEarly = () => STARTING.forEach((path) => fetch(asset(path)).then((r) => r.arrayBuffer()).catch(() => {}));
+export const fetchEarly = () => STARTING.forEach((path) => download(path).catch(() => {})); // it is asked for again when it is needed
 
 export async function loadPython() {
   const [{ loadPyodide }, game] = await Promise.all([
     module("pyodide/pyodide.mjs"),
-    fetch(asset("game.tgz")).then((r) => r.arrayBuffer()),
+    download("game.tgz"),
+    download("pyodide/pyodide.asm.wasm"), // Pyodide never says when this fails. It takes it from the cache next.
   ]);
   py = await loadPyodide({ indexURL: asset("pyodide/") });
   files = py.FS;
@@ -97,7 +103,9 @@ export const ready = stock;
 
 export async function runNano({ file, cwd }, { size, onData, write, onReport }) {
   const { master, slave } = openpty();
-  master.activate({ write, onData, onBinary: () => ({ dispose() {} }), onResize: () => ({ dispose() {} }) });
+  let drawing = false;
+  const draw = (data, done) => { drawing = true; write(data, () => { drawing = false; done(); }); }; // done() may draw more
+  master.activate({ write: draw, onData, onBinary: () => ({ dispose() {} }), onResize: () => ({ dispose() {} }) }); // see fit() in window.js
   master.notifyResize(size.rows, size.cols);
   let closed;
   const exit = new Promise((resolve) => (closed = resolve)); // callMain returns as soon as nano first waits for a key
@@ -124,6 +132,7 @@ export async function runNano({ file, cwd }, { size, onData, write, onReport }) 
     Promise.resolve(m.callMain(file.split(" ").filter(Boolean))).catch(closed);
   } catch (e) { if (e.name !== "ExitStatus") throw e; }
   await exit;
+  while (drawing) await new Promise((next) => setTimeout(next)); // nano's last words put the terminal back as it was
   master.dispose();
 }
 

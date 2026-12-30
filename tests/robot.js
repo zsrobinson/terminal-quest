@@ -50,12 +50,11 @@ export async function useNano(robot, line, { name, text }) {
 }
 
 /** Plays from wherever the game is until `stop` or the end. Returns the steps passed. */
-export async function play(robot, stop = Infinity, each = async () => {}) {
+export async function play(robot, stop = Infinity) {
   const { page } = robot, passed = [];
   while (true) {
     const step = await robot.see(), at = step.at.join(".");
     if (step.at[0] >= stop || (await robot.over())) return passed;
-    await each(step);
     const tries = [...step.commands];
     if (!step.commands.length && step.end && step.end !== step.here) tries.push(`cd ${step.end}`);
     const tried = [];

@@ -7,4 +7,3 @@ playwright-report/
 /dist/
 wasm/out/
 wasm/src/*.tar.*
-tests/shots/

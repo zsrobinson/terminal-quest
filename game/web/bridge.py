@@ -2,7 +2,7 @@
 
 The original ran a blocking prompt that started real programs and talked to its window over a socket.
 A page cannot block, so everything the game does to the outside world becomes an event in one ordered list.
-The page plays those events in order, then calls back. Kano's own code is not modified.
+The page plays those events in order, then calls back. The game's own code is not modified.
 
 Each public function returns a JSON list of events:
   print    text for the terminal

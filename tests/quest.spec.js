@@ -24,7 +24,7 @@ test("mistakes are answered and never freeze the game", async ({ page }) => {
   await says("LS", /\*\*\* Unknown syntax: LS/);
   await says("cat nothing", /cat: nothing: No such file or directory/);
   await says("ls nowhere", /ls: cannot access 'nowhere': No such file or directory/);
-  await says("cat", /Unknown|cat/).catch(() => {}); // must not freeze
+  await robot.type("cat"); // real cat would wait for more
   await says("cat bed bed", /bed/);
   await says("cd /", /unexpected destination/);
   await says('cat "', /cat: /);
@@ -63,10 +63,42 @@ test("nano: giving up, then getting it right", async ({ page }) => {
   await page.keyboard.type(line); await page.keyboard.press("Enter"); await wait("GNU nano"); await page.waitForTimeout(150);
   await page.keyboard.type("it's \"wrong\" {x} "); await page.waitForTimeout(150); // quotes and braces must not break the hint reader
   await page.keyboard.press("Control+x"); await wait("Save modified");
-  await page.keyboard.press("n"); await robot.idle();
+  await page.keyboard.press("n"); await page.waitForFunction(() => quest.turns === 1 && quest.idle);
   assert.equal((await robot.see()).at.join("."), "27.2");
+  assert.equal(await page.evaluate(() => quest.terminal.term.buffer.active.type), "normal", "nano puts the terminal back as it was");
   await useNano(robot, line, { name: "", text: 'echo "Honk!"' });
   assert.equal((await robot.see()).at.join("."), "27.3");
+  await clean(robot);
+});
+
+test("nano: resizing the window, and tapping its shortcuts as on a phone @phone", async ({ page }) => {
+  const robot = await open(page, "name=sam&at=27.2");
+  const wait = (words) => page.waitForFunction((w) => quest.terminal.text().includes(w) && !quest.terminal.locked, words, { timeout: 10000 });
+  const tap = async (words) => {
+    const [x, y] = await page.evaluate((w) => {
+      const { term } = quest.terminal, box = document.querySelector(".xterm-screen").getBoundingClientRect(), b = term.buffer.active;
+      for (let row = 0; row < term.rows; row++) {
+        const at = b.getLine(b.viewportY + row).translateToString().indexOf(w);
+        if (at >= 0) return [box.left + ((at + 1.5) / term.cols) * box.width, box.top + ((row + 0.5) / term.rows) * box.height];
+      }
+    }, words);
+    await page.mouse.click(x, y);
+  };
+  await page.keyboard.type("nano best-horn-in-the-world.sh"); await page.keyboard.press("Enter"); await wait("^X Exit");
+  const { width, height } = page.viewportSize();
+  const letters = () => page.evaluate(() => quest.terminal.term.options.fontSize), usual = await letters();
+  await page.setViewportSize({ width, height: height - 200 });
+  await expect.poll(letters).toBeLessThan(usual);
+  await page.setViewportSize({ width, height }); await expect.poll(letters).toBe(usual);
+  await page.setViewportSize({ width, height: height - 200 }); await expect.poll(letters).toBeLessThan(usual);
+  assert.doesNotMatch(await page.evaluate(misfits), /out of its pane|off the side/);
+  await page.keyboard.type("honk"); await wait("honk");
+  await tap("^X"); await wait("Save modified");
+  await tap("^C"); await wait("Cancelled");
+  await tap("^X"); await wait("Save modified");
+  await tap("N No"); await page.waitForFunction(() => quest.turns === 1 && quest.idle);
+  await expect.poll(() => page.evaluate(misfits), { timeout: 5000 }).not.toMatch(/out of its pane|off the side|wrong font/);
+  assert.equal((await robot.see()).at.join("."), "27.2");
   await clean(robot);
 });
 
@@ -135,6 +167,39 @@ test("finishing a challenge is remembered", async ({ page }) => {
   assert.equal((await page.evaluate(() => quest.at)).join("."), "3.1");
 });
 
+const keep = (page, save) => page.goto("/icon.png").then(() => page.evaluate((s) => localStorage.setItem("terminal-quest", s), save));
+const level = (page) => page.evaluate(() => JSON.parse(JSON.parse(localStorage.getItem("terminal-quest")).state).level);
+
+test("progress survives playing the beginning again, and an older tab", async ({ page }) => {
+  await keep(page, JSON.stringify({ name: "sam", state: '{"level": 12}' }));
+  await page.goto("/?intro&mute&rate=50");
+  for (const [words, line] of [["Your name:", "sam"], ["see them spark.", ""], ["go deeper.", ""], ["human letters.", "kano"], ["then [ENTER]", "cd rabbithole"]]) {
+    await page.waitForFunction((w) => window.quest?.terminal.text().includes(w) && quest.terminal.waiting, words, { timeout: 60_000 });
+    await page.keyboard.type(line); await page.keyboard.press("Enter");
+  }
+  await page.waitForFunction(() => quest.at && quest.idle, null, { timeout: 60_000 });
+  assert.equal(await level(page), 12);
+  await page.evaluate(() => localStorage.setItem("terminal-quest", JSON.stringify({ name: "sam", state: '{"level": 20}' })));
+  await page.keyboard.type("lx"); await page.locator("#story").click(); // typing still reaches the terminal
+  await page.keyboard.press("Backspace"); await page.keyboard.type("s"); await page.keyboard.press("Enter");
+  await page.waitForFunction(() => quest.turns === 1);
+  assert.match(await page.evaluate(() => quest.terminal.text()), /\$ ls(\n|$)/);
+  assert.equal(await level(page), 20);
+});
+
+test("a damaged save starts afresh, and a failed download says so", async ({ page }) => {
+  await keep(page, JSON.stringify({ name: "sam", state: '{"lev' }));
+  await page.route("**/coreutils.wasm", (route) => route.fulfill({ status: 503 }));
+  await page.goto("/?mute&rate=50");
+  await page.waitForFunction(() => window.quest?.terminal.text().includes("Your name:") && quest.terminal.waiting, null, { timeout: 60_000 });
+  await page.keyboard.type("sam"); await page.keyboard.press("Enter");
+  await expect(page.getByText("Couldn't load.")).toBeVisible({ timeout: 60_000 });
+  await page.unrouteAll();
+  await page.route("**/pyodide.asm.wasm", (route) => route.abort());
+  await page.goto("/?mute&name=sam");
+  await expect(page.getByText("Couldn't load.")).toBeVisible({ timeout: 60_000 });
+});
+
 test("the story is typed at the original's speed", async ({ page }) => {
   await page.goto("/?mute&name=sam&at=2.2");
   await page.waitForFunction(() => window.quest?.idle, null, { timeout: 60_000 });
@@ -160,7 +225,7 @@ const misfits = () => {
   return [
     spells.length < 9 && "spells are missing", Math.max(...spells.map((r) => r.right)) > innerWidth && innerWidth > 860 && "spells run off the side",
     Math.max(...spells.map((r) => r.bottom)) > innerHeight && "spells run off the bottom", screen.right > innerWidth && "the terminal runs off the side",
-    Math.max(screen.bottom, ...[...document.querySelectorAll(".xterm .scrollbar")].map((e) => e.getBoundingClientRect().bottom)) > box("#terminal").bottom && "the terminal runs out of its pane", story.bottom > box("#spells").top + 1 && "the story runs under the spells",
+    Math.max(screen.bottom, ...[...document.querySelectorAll(".xterm .scrollbar.visible")].map((e) => e.getBoundingClientRect().bottom)) > box("#terminal").bottom && "the terminal runs out of its pane", story.bottom > box("#spells").top + 1 && "the story runs under the spells",
     (cols < 46 || rows < 14) && `the terminal is only ${cols} by ${rows}`, Math.abs(screen.width / cols - width) > 0.6 && "the terminal measured the wrong font",
   ].filter(Boolean).join(", ");
 };

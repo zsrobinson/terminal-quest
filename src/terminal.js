@@ -111,8 +111,19 @@ export function createTerminal(element) {
     cursor();
   }
 
+  // Phones have no Ctrl key, so the shortcuts nano lists along the bottom ("^X Exit", " Y Yes") can be tapped.
+  element.addEventListener("click", (e) => {
+    if (!api.nano || term.hasSelection()) return;
+    const screen = element.querySelector(".xterm-screen").getBoundingClientRect();
+    const x = Math.floor(((e.clientX - screen.left) / screen.width) * term.cols), y = Math.floor(((e.clientY - screen.top) / screen.height) * term.rows);
+    if (y < term.rows - 3) return;
+    const line = term.buffer.active.getLine(term.buffer.active.viewportY + y)?.translateToString(true) ?? "";
+    for (const m of line.matchAll(/(?:\^([A-Z])|^ ([YN])) [A-Z]\S*(?: [A-Z]\S*)*/g))
+      if (x >= m.index && x < m.index + m[0].length) term.input(m[1] ? String.fromCharCode(m[1].charCodeAt(0) - 64) : m[2]);
+  });
+
   const api = {
-    term, readLine, animate, listen, rate: 1,
+    term, readLine, animate, listen, rate: 1, nano: false,
     forget() { history.length = 0; },
     write: (text) => term.write(text),
     lock(value) { locked = value; cursor(); },

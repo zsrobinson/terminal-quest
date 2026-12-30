@@ -4,7 +4,7 @@ import { createTerminal } from "./terminal.js";
 import { createWindow } from "./window.js";
 import { chooseChallenge } from "./menu.js";
 import { intro } from "./intro.js";
-import { playSound, played, settings } from "./sounds.js";
+import { playSound, settings } from "./sounds.js";
 import * as programs from "./programs.js";
 
 // ?intro plays the beginning again. The rest are for tests: ?at=4.2 starts at a challenge and step, ?name=sam names the
@@ -25,8 +25,20 @@ const view = createWindow(terminal, (name) => programs.readFile(`${ART}${name}_t
 
 const SAVE = "terminal-quest";
 const statePath = (name) => `/home/${name}/.kanoprofile/apps/linux-story/state.json`;
-const saved = () => { try { return JSON.parse(localStorage.getItem(SAVE)) ?? {}; } catch { return {}; } };
-const save = (name) => { try { localStorage.setItem(SAVE, JSON.stringify({ name, state: programs.readFile(statePath(name)) })); } catch { /* private window */ } };
+const levelOf = (state) => (state ? JSON.parse(state).level ?? 0 : 0);
+
+function saved() {
+  try {
+    const { name, state } = JSON.parse(localStorage.getItem(SAVE)) ?? {};
+    return { name, state, level: levelOf(state) };
+  } catch { return { level: 0 }; } // nothing readable, or a private window
+}
+
+function save(name) {
+  const state = programs.readFile(statePath(name));
+  if (saved().level > levelOf(state)) return; // another tab has got further
+  try { localStorage.setItem(SAVE, JSON.stringify({ name, state })); } catch { /* a private window */ }
+}
 
 // ---- The window's side. Messages are shown one after another, and the terminal waits while they are typed.
 
@@ -77,12 +89,13 @@ async function play(json) {
 const frames = (name) => programs.readFile(ART + name).replace(/(\n---)?\n*$/, "").split(/^---\n/m).map((f) => f.replace(/\n$/, "").split("\n"));
 
 async function openNano(e) {
+  terminal.nano = true;
   await programs.runNano(e, {
     size: terminal.term,
     write: (data, done) => terminal.term.write(data, done),
     onData: (fn) => { const l = terminal.listen(fn); terminal.lock(terminal.locked); return l; },
     onReport: (text) => { for (const m of JSON.parse(game.nano(text))) if (m.kind === "message") tell(m); },
-  });
+  }).finally(() => { terminal.nano = false; view.fit(); });
 }
 
 let over = false, asking = false, turns = 0;
@@ -108,6 +121,7 @@ async function quest(name, challenge, step) {
   terminal.write("\x1b[2J\x1b[3J\x1b[H");
   addEventListener("keydown", (e) => view.capsLock(!!e.getModifierState?.("CapsLock")));
   addEventListener("keyup", (e) => view.capsLock(!!e.getModifierState?.("CapsLock")));
+  addEventListener("click", () => { if (getSelection().isCollapsed) terminal.term.focus(); }); // wherever it lands, typing still works
   terminal.forget();
   terminal.term.focus();
   await play(game.start(challenge, step));
@@ -144,10 +158,10 @@ import bridge`);
 
 async function main() {
   await view.loadFonts();
-  const { name: known, state } = ask.has("intro") ? {} : saved();
+  const { name: known, state, level } = saved();
   const name = ask.get("name") ?? known;
 
-  if (!name) {
+  if (!name || ask.has("intro")) {
     view.scene("intro");
     terminal.term.focus();
     programs.fetchEarly();
@@ -155,7 +169,7 @@ async function main() {
       terminal, view,
       frames: () => frames("rabbit-animation"),
       async load(who) {
-        await load(who);
+        await load(who, state); // whoever plays the beginning again keeps their progress
         const home = `/home/${who}`;
         programs.makeFolder(`${home}/rabbithole`);
         return async (line) => (await programs.runShell({ line, cwd: home })).text;
@@ -170,7 +184,6 @@ async function main() {
   await new Promise((painted) => requestAnimationFrame(() => setTimeout(painted, 30))); // loading keeps the page busy
   await load(name, state);
   if (ask.has("at")) return quest(name, ...ask.get("at").split(".").map(Number));
-  const level = state ? JSON.parse(state).level ?? 0 : 0;
   if (!level) return quest(name, 0, 1);
   view.scene("menu");
   const titles = JSON.parse(python.runPython("import json, linux_story.titles as t; json.dumps({'chapters': t.chapters, 'challenges': t.challenges})"));
@@ -184,7 +197,7 @@ function report(error) {
 
 // What the tests look at.
 window.quest = {
-  terminal, story, programs, played, errors: [],
+  terminal, story, programs, errors: [],
   get at() { return game?.at?.toJs?.() ?? null; },
   python: (code) => python.runPython(code),
   get idle() { return queued === 0 && terminal.waiting; },
@@ -192,4 +205,8 @@ window.quest = {
   get asking() { return asking; },
   get turns() { return turns; },
 };
-main().catch(report);
+main().catch((error) => {
+  report(error);
+  view.scene("splash");
+  $("splash").querySelector("p").textContent = "Couldn't load. Check your connection and reload the page.";
+});

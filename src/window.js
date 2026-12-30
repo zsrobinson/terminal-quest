@@ -17,9 +17,18 @@ export function createWindow(terminal, tooltip) {
     const size = wide / 0.602; // DejaVu Mono's letters are 0.602 as wide as they are tall
     game.style.fontSize = `${size}px`;
     term.options.fontSize = game.dataset.scene === "intro" && !phone ? size * 1.2 : size;
-    sizer.fit();
+    if (!terminal.nano) sizer.fit();
     const line = term.element.querySelector(".xterm-screen").getBoundingClientRect().height / term.rows;
     if (game.dataset.scene === "quest") game.style.setProperty("--line", `${line}px`); // so both panes keep the same lines
+    if (terminal.nano) shrink();
+  }
+
+  /** Nano can't survive being resized in WebAssembly, so until it closes its letters shrink instead. */
+  function shrink() {
+    for (let room; term.options.fontSize > 3; term.options.fontSize -= 0.5) {
+      room = sizer.proposeDimensions();
+      if (!room || (room.cols >= term.cols && room.rows >= term.rows)) return;
+    }
   }
 
   /** The terminal measures its letters on a canvas, which can be given a font later than the page is. */
