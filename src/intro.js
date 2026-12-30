@@ -5,7 +5,7 @@ import FACE from "./face.txt?raw";
 const random = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 const colour = (hex) => `\x1b[38;2;${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(";")}m`;
 const AMBER = ["#ff842a", "#e88809", "#9c876b"].map(colour), HEAD = colour("#ffe78a"), WHITE = colour("#ffffff");
-const RED = colour("#d94c4a"), GREEN = colour("#7dcf02"), YELLOW = colour("#ffff00"), BLUE = colour("#5f87ff"), OFF = "\x1b[0m";
+const [RED, GREEN, YELLOW, BLUE] = ["31", "32", "38;5;226", "38;5;69"].map((n) => `\x1b[${n}m`), OFF = "\x1b[0m"; // the page's palette
 const at = (x, y, text) => `\x1b[${y + 1};${x + 1}H${text}`;
 const CLEAR = "\x1b[2J\x1b[3J\x1b[H";
 const PASSWORD = "01101011 01100001 01101110 01101111";

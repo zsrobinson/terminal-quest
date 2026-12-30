@@ -35,6 +35,16 @@ export function createWindow(terminal, tooltip) {
     fit();
   }
 
+  /** The game names its terminal colours by number. They are taken from the page's palette. */
+  function paint() {
+    const css = getComputedStyle(game), is = (name) => css.getPropertyValue(`--${name}`).trim(), extendedAnsi = [];
+    for (const [number, name] of [[226, "yellow"], [231, "text"], [69, "blue"], [118, "green"]]) extendedAnsi[number - 16] = is(name);
+    term.options.theme = {
+      ...term.options.theme, extendedAnsi, foreground: is("text"), cursor: is("text"), cursorAccent: is("deep"), red: is("red"), green: is("green"),
+    };
+  }
+  paint();
+
   addEventListener("resize", fit);
   visualViewport?.addEventListener("resize", () => { fit(); scrollTo(0, 0); }); // a phone's keyboard opening
   $("spells").addEventListener("mousedown", (e) => e.preventDefault()); // keep the keyboard in the terminal

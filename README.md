@@ -12,6 +12,9 @@ npm run preview
 
 Progress is kept in the browser. `?intro` plays the beginning again.
 
+`?look=` tries another layout (`air`, `panels` or `sheet`) and `?colors=` another palette (`kano`, `catppuccin`, `tokyonight`,
+`gruvbox`, `nord`, `rosepine` or `dracula`). The ones used by default are named in `index.html`.
+
 - `game/` is Kano's code, unchanged. `game/web/bridge.py` connects it to the page.
 - `src/` is the page. `src/intro.js` and `src/menu.js` follow Kano's originals.
 - `wasm/build.sh` rebuilds the commands and nano. The results are kept in `wasm/dist/`, so a normal build doesn't need it.

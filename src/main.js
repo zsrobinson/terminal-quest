@@ -14,7 +14,7 @@ const rate = Number(ask.get("rate")) || 1;
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms / rate));
 
-if (ask.has("look")) $("game").dataset.look = ask.get("look");
+for (const choice of ["look", "colors"]) if (ask.has(choice)) $("game").dataset[choice] = ask.get(choice);
 const terminal = createTerminal($("terminal").firstElementChild);
 const story = createStory($("story"));
 story.rate = terminal.rate = settings.rate = rate;

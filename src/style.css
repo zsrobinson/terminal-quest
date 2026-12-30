@@ -2,18 +2,17 @@
 @import "@fontsource/dejavu-mono/latin-700.css";
 @import "@fontsource/nunito/latin-600.css";
 @import "@fontsource/nunito/latin-800.css";
+@import "./palettes.css";
 
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #131114; }
+html, body { height: 100%; overflow: hidden; background: #11111b; }
 
 /* Every size is in em, so it all grows together. window.js sets the size of the letters. */
 #game {
   position: relative; height: 100dvh; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) auto / 1fr 1fr;
-  color: #fff; background: var(--story); font: 16px/1.5 "DejaVu Mono", monospace; font-variant-ligatures: none; transition: background-color .8s;
-  --story: #302d32; --terminal: #252227; --bar: #3b363e; --tile: #2b272e; --tile-off: #37323a; --edge: #4a444e; --accent: #ffe229;
+  color: var(--text); background: var(--story); font: 16px/1.5 "DejaVu Mono", monospace; font-variant-ligatures: none; transition: background-color .8s;
   --ui: "Nunito", system-ui, sans-serif;
 }
-#game.dark { --story: #330606; --terminal: #240303; --bar: #450a0a; --tile: #2b0404; --tile-off: #3d0808; --edge: #611616; }
 
 /* ---- Story, terminal and spellbook */
 #story { overflow: hidden auto; scrollbar-width: none; padding: 2.4em 3em; line-height: var(--line, 1.5); background: var(--story); transition: background-color .8s; }
@@ -29,35 +28,34 @@ html, body { height: 100%; overflow: hidden; background: #131114; }
 .bold { font-weight: 700; }
 
 /* Kano's colours for words in the story */
-.c-r { color: #d94c4a } .c-g { color: #7dcf02 } .c-G { color: #d6fc49 } .c-b { color: #559bea } .c-y { color: #ffe229 } .c-o { color: #ff842a }
-.c-l { color: #aaa7fa } .c-c { color: #00ffee } .c-p { color: #c894f1 } .c-P { color: #eb98d2 } .c-B { color: #a2eabf }
+.c-r { color: var(--red) } .c-g { color: var(--green) } .c-G { color: var(--lime) } .c-b { color: var(--blue) } .c-y { color: var(--yellow) } .c-o { color: var(--orange) }
+.c-l { color: var(--lilac) } .c-c { color: var(--cyan) } .c-p { color: var(--purple) } .c-P { color: var(--pink) } .c-B { color: var(--mint) }
 
 .spell { position: relative; flex: 0 0 5.3em; display: grid; justify-items: center; align-content: center; height: 5.3em; border-radius: .55em; background: var(--tile); cursor: default; user-select: none; }
 .spell img { width: 3em; height: 3em; object-fit: contain; }
 .spell span { font: 800 1.12em/1.2 var(--ui); }
 .locked { background: var(--tile-off); }
-.fresh { box-shadow: 0 0 0 2px var(--accent); animation: learn .7s cubic-bezier(.2, 1.4, .4, 1); }
+.locked img { filter: brightness(0) invert(1); opacity: .16; }
+.fresh { box-shadow: 0 0 0 2px var(--yellow); animation: learn .7s cubic-bezier(.2, 1.4, .4, 1); }
 @keyframes learn { from { transform: scale(.7); opacity: 0; box-shadow: 0 0 0 1.2em transparent; } }
 .tip {
   display: none; position: absolute; left: 0; bottom: calc(100% + .9em); z-index: 5; width: max-content; max-width: min(62ch, 90vw); padding: 1em 1.2em;
-  white-space: pre-wrap; background: #191b19; border: 1px solid var(--edge); border-radius: .55em; box-shadow: 0 .6em 2em #0006; font-size: .87em;
+  white-space: pre-wrap; background: var(--deep); border: 1px solid var(--line-colour); border-radius: .55em; box-shadow: 0 .6em 2em #0006; font-size: .87em;
 }
-.dark .tip { background: #190000; }
-.tip em { font-style: normal; color: #ff0; }
+.tip em { font-style: normal; color: var(--yellow); }
 .spell:hover .tip { display: block; }
 
 #caps { position: absolute; inset: auto 0 0; display: flex; gap: 1.2em; align-items: center; min-height: 7.3em; padding: 1em 3em; font: 600 1em/1.45 var(--ui); }
 #caps[hidden] { display: none; }
-#caps strong { color: orange; font-weight: 800; } #caps em { color: #ff0; font-style: normal; font-family: "DejaVu Mono", monospace; }
+#caps strong { color: var(--orange); font-weight: 800; } #caps em { color: var(--yellow); font-style: normal; font-family: "DejaVu Mono", monospace; }
 #spells.away > * { visibility: hidden; }
 
 /* ---- Scenes. Only one shows at a time. */
-#menu, #splash { position: absolute; inset: 0; display: none; place-items: center; background: var(--story); }
+#menu, #splash { position: absolute; inset: 0; display: none; place-items: center; background: var(--page); }
 [data-scene="menu"] #menu, [data-scene="splash"] #splash { display: grid; }
 .alone :is(#terminal, #spells) { opacity: 0; }
 #game:not([data-scene]) > * { visibility: hidden; }
 
-#game[data-scene="intro"] { --story: #131114; --terminal: #131114; }
 [data-scene="intro"] :is(#story, #spells, .scrollbar) { display: none; }
 [data-scene="intro"] #terminal { grid-area: 1 / 1 / 3 / 3; opacity: 1; padding: 11vh 11vw; transition: none; }
 [data-scene="intro"].bleed #terminal { padding: 0; }
@@ -69,17 +67,17 @@ html, body { height: 100%; overflow: hidden; background: #131114; }
 /* Kano's loading picture; its words are set as text so they stay sharp. */
 #splash { align-content: center; gap: 1.6em; animation: appear .4s .15s both; }
 #splash i { width: 26em; max-width: 80vw; aspect-ratio: 612 / 430; background: url(/images/splash.png) 60% 9% / 122.6% no-repeat; }
-#splash p { padding: .55em 1.3em; border-radius: .4em; background: var(--terminal); font: 800 1.2em/1.4 var(--ui); animation: breathe 1.6s ease-in-out infinite alternate; }
+#splash p { padding: .55em 1.3em; border-radius: .4em; background: var(--tile); font: 800 1.2em/1.4 var(--ui); animation: breathe 1.6s ease-in-out infinite alternate; }
 @keyframes appear { from { opacity: 0; } }
 @keyframes breathe { to { opacity: .55; } }
 
 /* ---- Menu */
-.panel { display: grid; gap: 1em; justify-items: stretch; min-width: 31em; max-width: 94vw; padding: 2.6em 3em; border-radius: 1em; background: var(--bar); font: 600 1.12em/1.4 var(--ui); text-align: center; animation: appear .25s; }
+.panel { display: grid; gap: 1em; justify-items: stretch; min-width: 31em; max-width: 94vw; padding: 2.6em 3em; border-radius: 1em; background: var(--card); font: 600 1.12em/1.4 var(--ui); text-align: center; animation: appear .25s; }
 .panel h1 { font: 800 1.55em/1.2 var(--ui); }
 .panel h1 + p { margin-bottom: .7em; }
-.panel button { padding: .85em 1.2em; border: 0; border-radius: .5em; background: var(--tile); color: #fff; font: 800 1em/1.2 var(--ui); cursor: pointer; outline: 3px solid transparent; transition: outline-color .12s; }
-.panel button:is(:focus, :hover) { outline-color: #b1b3c9; }
-.panel button:disabled { background: var(--tile-off); color: #6d6572; cursor: default; outline: none; }
+.panel button { padding: .85em 1.2em; border: 0; border-radius: .5em; background: var(--tile); color: inherit; font: 800 1em/1.2 var(--ui); cursor: pointer; outline: 3px solid transparent; transition: outline-color .12s; }
+.panel button:is(:focus, :hover) { outline-color: var(--text); }
+.panel button:disabled { background: var(--tile-off); color: color-mix(in srgb, var(--text) 35%, var(--tile-off)); cursor: default; outline: none; }
 .panel .row { display: flex; gap: 1.4em; margin: .6em 0; justify-content: center; }
 .panel .grid { display: grid; grid-template-columns: repeat(7, 3.4em); gap: .7em; }
 .panel .grid button { padding: 0; height: 3.4em; }
@@ -103,11 +101,10 @@ html, body { height: 100%; overflow: hidden; background: #131114; }
 }
 @media (prefers-reduced-motion: reduce) { *, .xterm-cursor-blink { animation: none !important; transition: none !important; } }
 
-/* ---- Two other looks: ?look=panels and ?look=sheet */
+/* ---- The other looks. index.html picks one; ?look=air, panels or sheet tries another */
 #game[data-look="panels"][data-scene="quest"] { gap: .9em; padding: .9em .9em 0; background: var(--bar); }
 #game[data-look="panels"][data-scene="quest"] :is(#story, #terminal) { border-radius: .9em; }
 #game[data-look="panels"][data-scene="quest"] #spells { margin: -.9em -.9em 0; padding: .9em 3.9em 1.1em; }
-#game[data-look="sheet"] { --story: #29262b; --terminal: #29262b; --bar: #29262b; --tile: #3a353e; --tile-off: #312d34; }
-#game[data-look="sheet"].dark { --story: #2d0404; --terminal: #2d0404; --bar: #2d0404; --tile: #4d0f0f; --tile-off: #3a0808; }
-#game[data-look="sheet"][data-scene="quest"] #terminal { box-shadow: inset 1px 0 var(--edge); }
-#game[data-look="sheet"][data-scene="quest"] #spells { justify-content: center; box-shadow: inset 0 1px var(--edge); }
+#game[data-look="sheet"][data-scene="quest"] #terminal { box-shadow: inset 1px 0 var(--line-colour); }
+#game[data-look="sheet"][data-scene="quest"] #spells { justify-content: center; box-shadow: inset 0 1px var(--line-colour); }
+@media (max-width: 860px) { [data-look="panels"][data-scene="quest"] #spells { padding: .7em 2.3em .9em; } }
